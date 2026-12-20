@@ -11,6 +11,18 @@ services:
       DATA_DIR: /data
       UPLOADS_DIR: /data/uploads
       DEFAULT_PHOTOS_DIR: /default-photos
+      # Login über Authentik (OIDC), siehe README. Werte kommen aus Portainer bzw. .env.
+      APP_BASE_URL: ${APP_BASE_URL:-}
+      OIDC_ENABLED: ${OIDC_ENABLED:-false}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_CLIENT_SECRET_FILE: ${OIDC_CLIENT_SECRET_FILE:-}
+      OIDC_SCOPES: ${OIDC_SCOPES:-openid profile email}
+      OIDC_BUTTON_LABEL: ${OIDC_BUTTON_LABEL:-Mit Authentik anmelden}
+      OIDC_ALLOWED_GROUPS: ${OIDC_ALLOWED_GROUPS:-}
+      OIDC_ONLY: ${OIDC_ONLY:-false}
+      OIDC_RP_LOGOUT: ${OIDC_RP_LOGOUT:-false}
     volumes:
       - activity-share-data:/data
       # Lege deine Standardbilder einfach in ./default-photos/ ab.

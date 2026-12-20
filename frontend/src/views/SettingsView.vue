@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
+import { oidcErrorMessage } from '@/utils/oidcErrors';
 import { useSettingsStore } from '@/stores/settings';
 import { useEditorStore } from '@/stores/editor';
 import { useAuthStore } from '@/stores/auth';
@@ -13,6 +14,7 @@ import {
 } from '@/types';
 
 const router = useRouter();
+const route = useRoute();
 const settings = useSettingsStore();
 const editor = useEditorStore();
 const auth = useAuthStore();
@@ -28,9 +30,49 @@ const passwordNew = ref('');
 const passwordRepeat = ref('');
 const passwordStatus = ref<string | null>(null);
 
+// --- Login über Authentik: eigene Verknüpfungen ---
+interface OidcIdentity {
+  id: number;
+  issuer: string;
+  subject: string;
+  createdAt: number;
+}
+const oidcIdentities = ref<OidcIdentity[]>([]);
+const oidcMessage = ref<string | null>(route.query.oidc === 'linked' ? 'Mit Authentik verbunden.' : null);
+const oidcError = ref<string | null>(oidcErrorMessage(route.query.oidc_error));
+
+async function loadOidcIdentities() {
+  if (!auth.oidc.enabled) return;
+  const res = await fetch('/api/auth/oidc/identities', { credentials: 'include' });
+  if (res.ok) oidcIdentities.value = (await res.json()).identities ?? [];
+}
+
+async function unlinkOidc(identity: OidcIdentity) {
+  oidcMessage.value = null;
+  oidcError.value = null;
+  if (!confirm('Verknüpfung mit Authentik wirklich lösen?')) return;
+  const res = await fetch(`/api/auth/oidc/identities/${identity.id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    oidcError.value = 'Verknüpfung konnte nicht gelöst werden.';
+    return;
+  }
+  oidcMessage.value = 'Verknüpfung gelöst.';
+  await Promise.all([loadOidcIdentities(), auth.fetchStatus()]);
+}
+
+function shortSubject(sub: string) {
+  return sub.length > 16 ? `${sub.slice(0, 8)}…${sub.slice(-8)}` : sub;
+}
+
 onMounted(async () => {
   if (!settings.loaded) await settings.load();
   localValues.value = { ...settings.values };
+  await loadOidcIdentities();
+  // Hinweis aus der URL entfernen, damit er beim Neuladen nicht erneut erscheint.
+  if (route.query.oidc || route.query.oidc_error) router.replace({ name: 'settings' });
 });
 
 const statKeys: { key: StatKey; label: string }[] = [
@@ -354,6 +396,26 @@ async function changePassword() {
           </button>
           <input ref="logoInput" type="file" class="hidden" accept="image/png,image/jpeg,image/svg+xml,image/webp" @change="uploadLogo" />
           <p class="text-xs text-ink-400">Max. 5 MB. PNG mit Transparenz empfohlen.</p>
+        </section>
+
+        <!-- Login über Authentik -->
+        <section v-if="auth.oidc.enabled" class="card space-y-3" data-test="oidc-settings">
+          <h2 class="font-display text-lg">Login über Authentik</h2>
+          <p class="text-sm text-ink-300">
+            Verknüpfe dein Konto <strong>{{ auth.username }}</strong> mit deinem Authentik-Login. Danach kannst du dich
+            mit „{{ auth.oidc.buttonLabel }}“ anmelden. Das Passwort bleibt als Notzugang erhalten.
+          </p>
+          <p v-if="oidcMessage" class="text-sm text-emerald-300">{{ oidcMessage }}</p>
+          <p v-if="oidcError" class="text-sm text-red-400">{{ oidcError }}</p>
+          <ul v-if="oidcIdentities.length" class="divide-y divide-ink-800 rounded-md border border-ink-800">
+            <li v-for="identity in oidcIdentities" :key="identity.id" class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span>
+                Verbunden <span class="text-ink-400">(sub {{ shortSubject(identity.subject) }})</span>
+              </span>
+              <button class="btn-ghost !text-red-300" @click="unlinkOidc(identity)">Verknüpfung lösen</button>
+            </li>
+          </ul>
+          <a v-else href="/auth/oidc/login?link=1" class="btn-secondary inline-flex">Mit Authentik verbinden</a>
         </section>
 
         <!-- Passwort -->

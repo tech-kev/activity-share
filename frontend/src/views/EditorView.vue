@@ -36,7 +36,11 @@ onMounted(async () => {
 });
 
 async function onLogout() {
-  await auth.logout();
+  const redirect = await auth.logout();
+  if (redirect) {
+    window.location.href = redirect;
+    return;
+  }
   router.push({ name: 'login' });
 }
 
