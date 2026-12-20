@@ -16,6 +16,10 @@ export default defineConfig({
         target: 'http://localhost:3000',
         changeOrigin: true,
       },
+      // Login über Authentik (Browser-Routen des Backends)
+      '/auth': {
+        target: 'http://localhost:3000',
+      },
       '/uploads': {
         target: 'http://localhost:3000',
         changeOrigin: true,
